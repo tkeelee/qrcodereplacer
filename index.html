@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>二维码识别与替换工具</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🔍 二维码识别与替换工具</h1>
+            <p class="subtitle">支持多个二维码同时识别和替换</p>
+        </header>
+
+        <main>
+            <!-- 步骤1: 上传原始图片 -->
+            <section class="upload-section">
+                <h2>步骤 1: 上传包含二维码的图片</h2>
+                <div class="upload-area" id="imageUploadArea">
+                    <input type="file" id="imageInput" accept="image/*" hidden>
+                    <label for="imageInput" class="upload-label">
+                        <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                            <polyline points="17 8 12 3 7 8"></polyline>
+                            <line x1="12" y1="3" x2="12" y2="15"></line>
+                        </svg>
+                        <span>点击或拖拽上传图片</span>
+                    </label>
+                </div>
+                <div id="originalImagePreview" class="image-preview hidden">
+                    <h3>原始图片</h3>
+                    <img id="originalImage" alt="原始图片">
+                </div>
+            </section>
+
+            <!-- 步骤2: 识别二维码 -->
+            <section class="action-section hidden" id="scanSection">
+                <h2>步骤 2: 识别二维码</h2>
+                <button id="scanBtn" class="btn btn-primary">开始识别二维码</button>
+                <div id="scanStatus" class="status-message"></div>
+            </section>
+
+            <!-- 步骤3: 显示识别结果 -->
+            <section class="result-section hidden" id="resultSection">
+                <h2>步骤 3: 识别结果（共 <span id="qrCount">0</span> 个）</h2>
+                <div class="draw-tools">
+                    <button id="rectTool" class="tool-btn">
+                        <span>📐</span> 矩形工具
+                    </button>
+                    <button id="circleTool" class="tool-btn">
+                        <span>⭕</span> 圆形工具
+                    </button>
+                    <button id="clearDrawing" class="tool-btn" style="display: none;">
+                        <span>🗑️</span> 清除绘制
+                    </button>
+                    <span id="drawHint" style="margin-left: 15px; color: #666; font-size: 14px;"></span>
+                </div>
+                <div class="result-preview">
+                    <canvas id="previewCanvas"></canvas>
+                </div>
+                <div id="qrCodeList" class="qr-list"></div>
+            </section>
+
+            <!-- 步骤4: 上传替换图片 -->
+            <section class="replace-section hidden" id="replaceSection">
+                <h2>步骤 4: 为每个区域上传替换图片</h2>
+                <p class="tip">💡 点击列表中的二维码可查看其位置，点击"上传替换图片"按钮可为该区域单独上传新图片</p>
+            </section>
+
+            <!-- 步骤5: 执行替换 -->
+            <section class="action-section hidden" id="replaceActionSection">
+                <h2>步骤 5: 执行替换</h2>
+                <button id="replaceBtn" class="btn btn-success">替换已配置的二维码</button>
+                <p class="replace-info" id="replaceInfo"></p>
+            </section>
+
+            <!-- 步骤6: 结果展示和下载 -->
+            <section class="output-section hidden" id="outputSection">
+                <h2>替换结果</h2>
+                <div class="image-preview">
+                    <img id="resultImage" alt="替换后的图片">
+                </div>
+                <button id="downloadBtn" class="btn btn-primary">下载处理后的图片</button>
+            </section>
+        </main>
+
+        <footer>
+            <p>提示：此工具完全在浏览器本地运行，不会上传任何图片到服务器</p>
+        </footer>
+    </div>
+
+    <canvas id="canvas" style="display: none;"></canvas>
+    <canvas id="tempCanvas" style="display: none;"></canvas>
+
+    <script src="script.js"></script>
+</body>
+</html>

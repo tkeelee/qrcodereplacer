@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>超时机制测试</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        .container {
+            background: white;
+            border-radius: 10px;
+            padding: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+        h1 {
+            color: #333;
+            text-align: center;
+        }
+        .test-area {
+            margin: 20px 0;
+            padding: 20px;
+            border: 2px solid #ddd;
+            border-radius: 5px;
+        }
+        button {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            font-size: 16px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 10px 5px;
+        }
+        button:hover {
+            background: #5568d3;
+        }
+        #testImage {
+            max-width: 100%;
+            border: 1px solid #ddd;
+            margin: 10px 0;
+        }
+        #results {
+            margin-top: 20px;
+            padding: 15px;
+            background: #f5f5f5;
+            border-radius: 5px;
+            min-height: 200px;
+            font-family: monospace;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+        .log-entry {
+            margin: 5px 0;
+            padding: 3px 0;
+        }
+        .log-info { color: #2196F3; }
+        .log-success { color: #4CAF50; }
+        .log-warning { color: #FF9800; }
+        .log-error { color: #F44336; }
+        canvas {
+            border: 1px solid #ddd;
+            margin: 10px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔬 超时机制测试</h1>
+        
+        <div class="test-area">
+            <h3>测试图片（包含复杂图案，会触发大量计算）</h3>
+            <canvas id="testCanvas" width="800" height="600"></canvas>
+            <br>
+            <button onclick="generateTestImage()">生成测试图片</button>
+            <button onclick="runTest()">开始测试识别</button>
+        </div>
+        
+        <div id="results">
+            <div class="log-entry log-info">等待开始测试...</div>
+        </div>
+    </div>
+
+    <script>
+        let testImageData = null;
+        
+        function log(message, type = 'info') {
+            const results = document.getElementById('results');
+            const entry = document.createElement('div');
+            entry.className = `log-entry log-${type}`;
+            const timestamp = new Date().toLocaleTimeString('zh-CN', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit', fractionalSecondDigits: 3 });
+            entry.textContent = `[${timestamp}] ${message}`;
+            results.appendChild(entry);
+            results.scrollTop = results.scrollHeight;
+        }
+        
+        function generateTestImage() {
+            log('开始生成测试图片...', 'info');
+            const canvas = document.getElementById('testCanvas');
+            const ctx = canvas.getContext('2d');
+            const width = canvas.width;
+            const height = canvas.height;
+            
+            // 填充白色背景
+            ctx.fillStyle = 'white';
+            ctx.fillRect(0, 0, width, height);
+            
+            // 绘制大量复杂的图案来增加识别难度
+            ctx.strokeStyle = 'black';
+            ctx.lineWidth = 2;
+            
+            // 绘制网格
+            for (let x = 0; x < width; x += 20) {
+                ctx.beginPath();
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x, height);
+                ctx.stroke();
+            }
+            for (let y = 0; y < height; y += 20) {
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(width, y);
+                ctx.stroke();
+            }
+            
+            // 绘制一些随机的矩形（模拟干扰）
+            for (let i = 0; i < 100; i++) {
+                const x = Math.random() * (width - 40);
+                const y = Math.random() * (height - 40);
+                const size = 20 + Math.random() * 30;
+                ctx.strokeRect(x, y, size, size);
+            }
+            
+            // 绘制几个类似二维码定位点的图案（但不完全符合标准）
+            function drawFakeQRPattern(x, y, size) {
+                ctx.fillStyle = 'black';
+                ctx.fillRect(x, y, size, size);
+                ctx.fillStyle = 'white';
+                ctx.fillRect(x + size/5, y + size/5, size*3/5, size*3/5);
+                ctx.fillStyle = 'black';
+                ctx.fillRect(x + size*2/5, y + size*2/5, size/5, size/5);
+            }
+            
+            drawFakeQRPattern(50, 50, 50);
+            drawFakeQRPattern(width - 100, 50, 50);
+            drawFakeQRPattern(50, height - 100, 50);
+            
+            testImageData = ctx.getImageData(0, 0, width, height);
+            log('测试图片生成完成！', 'success');
+            log(`图片尺寸: ${width}x${height}, 像素数: ${width * height}`, 'info');
+        }
+        
+        // 复制核心识别函数
+        async function detectCornerPatterns(imageData, width, height) {
+            log('开始执行 detectCornerPatterns...', 'info');
+            const startTime = performance.now();
+            const data = imageData.data;
+            const corners = [];
+            const minPatternSize = 20;
+            const maxPatternSize = 150;
+            const stepSize = 20; // 增大扫描步长
+            
+            let totalSteps = 0;
+            let processedSteps = 0;
+            
+            // 计算总步数
+            for (let y = minPatternSize; y < height - minPatternSize; y += stepSize) {
+                for (let x = minPatternSize; x < width - minPatternSize; x += stepSize) {
+                    totalSteps++;
+                }
+            }
+            
+            log(`预计扫描步数: ${totalSteps}`, 'info');
+            
+            function isBlack(x, y) {
+                const idx = (y * width + x) * 4;
+                const r = data[idx];
+                const g = data[idx + 1];
+                const b = data[idx + 2];
+                return (r + g + b) / 3 < 128;
+            }
+            
+            function checkPattern(cx, cy, size) {
+                const outerSize = size;
+                const middleSize = Math.floor(size * 0.6);
+                const innerSize = Math.floor(size * 0.2);
+                
+                let blackCount = 0, whiteCount = 0, centerCount = 0;
+                const samplePoints = 8;
+                
+                for (let i = 0; i < samplePoints; i++) {
+                    const angle = (i / samplePoints) * Math.PI * 2;
+                    const outerX = Math.round(cx + Math.cos(angle) * outerSize / 2);
+                    const outerY = Math.round(cy + Math.sin(angle) * outerSize / 2);
+                    if (isBlack(outerX, outerY)) blackCount++;
+                    
+                    const middleX = Math.round(cx + Math.cos(angle) * middleSize / 2);
+                    const middleY = Math.round(cy + Math.sin(angle) * middleSize / 2);
+                    if (!isBlack(middleX, middleY)) whiteCount++;
+                    
+                    const innerX = Math.round(cx + Math.cos(angle) * innerSize / 2);
+                    const innerY = Math.round(cy + Math.sin(angle) * innerSize / 2);
+                    if (isBlack(innerX, innerY)) centerCount++;
+                }
+                
+                return blackCount >= 6 && whiteCount >= 6 && centerCount >= 6;
+            }
+            
+            // 扫描图像
+            for (let y = minPatternSize; y < height - minPatternSize; y += stepSize) {
+                for (let x = minPatternSize; x < width - minPatternSize; x += stepSize) {
+                    processedSteps++;
+                    
+                    // 每100步让出控制权
+                    if (processedSteps % 100 === 0) {
+                        await new Promise(resolve => setTimeout(resolve, 0));
+                        
+                        // 检查是否超过执行时间
+                        const elapsed = performance.now() - startTime;
+                        if (elapsed > 1800) {
+                            log(`[detectCornerPatterns] 接近超时(${elapsed.toFixed(0)}ms)，提前退出`, 'warning');
+                            log(`已处理: ${processedSteps}/${totalSteps} (${(processedSteps/totalSteps*100).toFixed(1)}%)`, 'warning');
+                            break;
+                        }
+                        
+                        // 每1000步报告进度
+                        if (processedSteps % 1000 === 0) {
+                            const progress = (processedSteps / totalSteps * 100).toFixed(1);
+                            log(`进度: ${progress}%, 耗时: ${elapsed.toFixed(0)}ms`, 'info');
+                        }
+                    }
+                    
+                    if (!isBlack(x, y)) continue;
+                    
+                    for (let size = minPatternSize; size <= maxPatternSize; size += 10) {
+                        if (checkPattern(x, y, size)) {
+                            corners.push({ x, y, size });
+                            break;
+                        }
+                    }
+                }
+                
+                // 外层循环也要检查超时
+                if (performance.now() - startTime > 1800) {
+                    break;
+                }
+            }
+            
+            const elapsed = performance.now() - startTime;
+            log(`detectCornerPatterns 完成，耗时: ${elapsed.toFixed(0)}ms`, elapsed > 1800 ? 'warning' : 'success');
+            log(`找到 ${corners.length} 个潜在角点`, 'info');
+            
+            return corners;
+        }
+        
+        async function runTest() {
+            if (!testImageData) {
+                log('请先生成测试图片！', 'error');
+                return;
+            }
+            
+            document.getElementById('results').innerHTML = '';
+            log('========== 开始超时机制测试 ==========', 'info');
+            log('', 'info');
+            
+            const width = testImageData.width;
+            const height = testImageData.height;
+            
+            log('策略1: 基于二维码角点特征识别（包含超时机制）', 'info');
+            const strategy1Start = performance.now();
+            
+            try {
+                // 使用 Promise.race 实现2秒超时
+                const result = await Promise.race([
+                    detectCornerPatterns(testImageData, width, height),
+                    new Promise((_, reject) => 
+                        setTimeout(() => reject(new Error('Strategy 1 timeout')), 2000)
+                    )
+                ]);
+                
+                const strategy1Time = performance.now() - strategy1Start;
+                log(`策略1 成功完成，耗时: ${strategy1Time.toFixed(0)}ms`, 'success');
+                log(`找到 ${result.length} 个角点`, 'success');
+                
+            } catch (error) {
+                const strategy1Time = performance.now() - strategy1Start;
+                if (error.message === 'Strategy 1 timeout') {
+                    log(`策略1 超时(${strategy1Time.toFixed(0)}ms)，准备切换到策略2`, 'warning');
+                    log('✓ 超时机制工作正常！', 'success');
+                } else {
+                    log(`策略1 出错: ${error.message}`, 'error');
+                }
+            }
+            
+            log('', 'info');
+            log('========== 测试完成 ==========', 'info');
+        }
+        
+        // 页面加载时自动生成测试图片
+        window.addEventListener('load', () => {
+            log('页面加载完成', 'success');
+            generateTestImage();
+        });
+    </script>
+</body>
+</html>

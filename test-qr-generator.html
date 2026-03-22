@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>二维码测试图片生成器</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            text-align: center;
+        }
+        canvas {
+            border: 2px solid #ddd;
+            margin: 20px 0;
+            display: block;
+        }
+        button {
+            background: #4CAF50;
+            color: white;
+            padding: 12px 24px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 10px 5px;
+        }
+        button:hover {
+            background: #45a049;
+        }
+        .info {
+            background: #e3f2fd;
+            padding: 15px;
+            border-radius: 4px;
+            margin: 20px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>二维码测试图片生成器</h1>
+        <div class="info">
+            <p>这个页面会生成一个包含3个二维码的测试图片，用于测试识别功能。</p>
+            <p>每个二维码都有标准的定位图案（左上、左下、右上三个角的方形图案）。</p>
+        </div>
+        
+        <canvas id="testCanvas" width="800" height="600"></canvas>
+        
+        <div>
+            <button onclick="generateTestImage()">生成测试图片</button>
+            <button onclick="downloadImage()">下载图片</button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('testCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // 绘制一个简化的二维码定位图案
+        function drawFinderPattern(ctx, x, y, size) {
+            const moduleSize = size / 7;
+            
+            // 外层黑框 (7x7)
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(x, y, size, size);
+            
+            // 中层白框 (5x5)
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillRect(x + moduleSize, y + moduleSize, size - 2 * moduleSize, size - 2 * moduleSize);
+            
+            // 内层黑框 (3x3)
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(x + 2 * moduleSize, y + 2 * moduleSize, size - 4 * moduleSize, size - 4 * moduleSize);
+        }
+
+        // 绘制一个简化的二维码
+        function drawQRCode(ctx, x, y, qrSize) {
+            const moduleSize = qrSize / 21; // 简化为21x21模块
+            
+            // 背景白色
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillRect(x, y, qrSize, qrSize);
+            
+            // 绘制三个定位图案
+            const finderSize = moduleSize * 7;
+            
+            // 左上角
+            drawFinderPattern(ctx, x, y, finderSize);
+            
+            // 右上角
+            drawFinderPattern(ctx, x + qrSize - finderSize, y, finderSize);
+            
+            // 左下角
+            drawFinderPattern(ctx, x, y + qrSize - finderSize, finderSize);
+            
+            // 绘制一些随机的数据点（模拟点阵）
+            ctx.fillStyle = '#000000';
+            for (let row = 0; row < 21; row++) {
+                for (let col = 0; col < 21; col++) {
+                    // 跳过定位图案区域
+                    if ((row < 9 && col < 9) || // 左上
+                        (row < 9 && col > 12) || // 右上
+                        (row > 12 && col < 9)) { // 左下
+                        continue;
+                    }
+                    
+                    // 随机绘制点
+                    if (Math.random() > 0.5) {
+                        ctx.fillRect(
+                            x + col * moduleSize,
+                            y + row * moduleSize,
+                            moduleSize,
+                            moduleSize
+                        );
+                    }
+                }
+            }
+        }
+
+        function generateTestImage() {
+            // 清空画布
+            ctx.fillStyle = '#f0f0f0';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // 添加标题
+            ctx.fillStyle = '#333333';
+            ctx.font = 'bold 24px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillText('二维码测试图片 - 包含3个标准二维码', canvas.width / 2, 40);
+            
+            // 绘制三个不同位置和大小的二维码
+            const qrSize1 = 150;
+            const qrSize2 = 120;
+            const qrSize3 = 140;
+            
+            // 二维码1 - 左上区域
+            drawQRCode(ctx, 100, 80, qrSize1);
+            ctx.fillStyle = '#666666';
+            ctx.font = '14px Arial';
+            ctx.fillText('二维码 #1', 100 + qrSize1 / 2, 80 + qrSize1 + 20);
+            
+            // 二维码2 - 右上区域
+            drawQRCode(ctx, 500, 100, qrSize2);
+            ctx.fillText('二维码 #2', 500 + qrSize2 / 2, 100 + qrSize2 + 20);
+            
+            // 二维码3 - 底部中央
+            drawQRCode(ctx, 330, 350, qrSize3);
+            ctx.fillText('二维码 #3', 330 + qrSize3 / 2, 350 + qrSize3 + 20);
+            
+            alert('测试图片已生成！点击"下载图片"按钮保存到本地。');
+        }
+
+        function downloadImage() {
+            const link = document.createElement('a');
+            link.download = 'qr-test-image.png';
+            link.href = canvas.toDataURL('image/png');
+            link.click();
+        }
+
+        // 页面加载时自动生成
+        window.onload = generateTestImage;
+    </script>
+</body>
+</html>
